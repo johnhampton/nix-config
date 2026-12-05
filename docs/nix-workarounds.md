@@ -85,3 +85,11 @@ remove both.
 - **Workaround:** Remove references to those four library paths from bin/seihou after fixup. Only their version values are used at runtime; the installation directories are unused. Extended to the TypeSafe adapter on 2026-11-15.
 - **Files:** overlays/shinzui-tools.nix, wired in flake.nix.
 - **Remove when:** Baikai packages no longer retain these Paths directories, or nixpkgs strips them. Remove the overrideCabal wrapper around seihou-cli, then build Seihou followed by `just build`.
+
+### haskell-debug-adapter: incompatible with hie-bios 0.20+
+
+- **Added:** 2026-12-05
+- **Root cause:** haskell-debug-adapter 0.0.42.0 (latest on Hackage) passes a FilePath to `HIE.getCompilerOptions`, which takes a `TargetWithContext` since hie-bios 0.20. The locked nixpkgs supplies hie-bios 0.21.0, and the package's `hie-bios >=0.13` bound does not exclude it.
+- **Workaround:** Build haskell-debug-adapter against Hackage hie-bios 0.19.0 (its tests disabled; they drive real cabal/stack projects). haskell-debug-adapter's own tests still run.
+- **Files:** overlays/haskell-debug-adapter-fix.nix, wired in flake.nix; used by home/nixvim/haskell-tools-nvim.nix.
+- **Remove when:** A haskell-debug-adapter release supports hie-bios >=0.20, or nixpkgs patches it. Remove the overlay and its flake.nix line, then run `just build`.

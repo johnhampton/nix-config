@@ -82,6 +82,7 @@
           (import ./overlays/aider.nix { inherit inputs; })
           (import ./overlays/folly-darwin-fix.nix { inherit inputs; })
           (import ./overlays/repomix-fix.nix { inherit inputs; })
+          (import ./overlays/haskell-debug-adapter-fix.nix { inherit inputs; })
         ];
       };
 
