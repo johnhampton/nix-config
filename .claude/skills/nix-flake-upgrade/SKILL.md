@@ -7,7 +7,7 @@ description: This skill should be used when the user asks to "upgrade flake", "u
 
 ## Overview
 
-Orchestrate an end-to-end nix flake input upgrade: stash any working changes, create a dated upgrade branch, run `nix flake update --commit-lock-file`, build to verify the new inputs, merge back to master, and restore the stash. The entire workflow runs autonomously — only stop on failure.
+Orchestrate an end-to-end nix flake input upgrade: stash any working changes, create a dated upgrade branch, run `nix flake update --commit-lock-file`, check and update the OKF and Seihou release pins, build to verify the upgrade, merge back to master, and restore the stash. The entire workflow runs autonomously — only stop on failure.
 
 ## Autonomous Operation
 
@@ -43,6 +43,15 @@ Run `just upgrade` (executes `nix flake update --commit-lock-file`).
 
 This creates an auto-generated commit with the lock file changes. **Do not amend, rewrite, or alter this commit in any way.** Preserve the auto-generated commit message as-is.
 
+### Step 3a: Update OKF and Seihou
+
+Run this step on every upgrade, including when `flake.lock` is already current.
+The two CLIs have independent Hackage pins in `overlays/shinzui-tools.nix`.
+
+1. Run `cabal update`, then `cabal list --simple-output '^okf-cli$|^seihou-cli$'`. Compare the latest published release of each CLI with its overlay pin.
+2. For each newer release, update its version and source hash. Check the release's Cabal bounds for its core, extensions, and adapters. Resolve dependencies within each tool's package set. When Seihou needs external fixtures, pin the matching release commit and its schema submodule revision. Update the Seihou output name and workaround notes where applicable.
+3. Commit any package changes separately from the lock-file commit. After reviewing workarounds, verify both built CLIs before the full system build.
+
 ### Step 4: Review Workarounds for Removal
 
 Read `docs/nix-workarounds.md`. It tracks temporary patches added to work around
@@ -67,7 +76,10 @@ If `docs/nix-workarounds.md` has no active workarounds, skip this step.
 
 ### Step 5: Build to Verify
 
-Run `just build` to compile the configuration with updated inputs.
+For each of `okf` and `seihou`, build `.#legacyPackages.<system>.<tool>` with
+`nix build --no-link --print-out-paths`. Run `bin/<tool> --version` from the
+returned store path and check it against the selected release. Then run
+`just build` to verify the full configuration.
 
 - On **success**: proceed to Step 6
 - On **failure**: enter the Failure Recovery procedure below
@@ -85,7 +97,7 @@ its log rather than letting a foreground call time out.
 3. `git branch -d update-YYYYMMDD`
 4. If the starting branch (from Step 1) is not `master`, run `git checkout <starting-branch>` to return the user to where they were
 5. If a stash was created in Step 1, run `git stash pop`
-6. Report results: list updated inputs, confirm build success, and tell the user to run `just switch` when ready to activate. If returning to a non-master branch, note that master has been upgraded and suggest rebasing if the branch is based on the old master
+6. Report results: list updated inputs, report both verified CLI versions and which pins changed, confirm build success, and tell the user to run `just switch` when ready to activate. If returning to a non-master branch, note that master has been upgraded and suggest rebasing if the branch is based on the old master
 
 ## Failure Recovery
 
